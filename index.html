@@ -291,7 +291,7 @@ canvas.mini{width:100%;height:200px;border-radius:18px;display:block;margin-top:
 <script src="jspdf.umd.min.js"></script>
 <script>
 'use strict';
-var VERSION = '1.10.5';
+var VERSION = '1.10.6';
 var RADIUS = 30; // metros: fotos dentro de este radio = mismo punto
 
 /* ---------- íconos ---------- */
@@ -454,14 +454,21 @@ function allTramos() {
   var T = tramos(), used = T.map(tramoStage);
   if (S.kmz) S.kmz.stages.forEach(function (st) {
     if (used.indexOf(st) >= 0) return;
-    if (S.media.some(function (m) { return m.imported && stageOfMedia(m) === st; })) T.push({ virtual: true, stage: st, start: null, end: null, t0: Infinity, t1: -Infinity });
+    if (S.media.some(function (m) { return geoStage(m) === st; })) T.push({ virtual: true, stage: st, start: null, end: null, t0: Infinity, t1: -Infinity });
   });
   T.forEach(function (t, i) { t.n = i + 1; });
   return T;
 }
+function inRecordedWindow(m) { return tramos().some(function (t) { return m.t >= t.t0 && m.t <= t.t1; }); }
+// tramo del KMZ al que pertenece una foto por su ubicación (si no cae dentro de una grabación con banderas)
+function geoStage(m) {
+  if (!S.kmz || m.lat == null) return null;
+  if (!m.imported && inRecordedWindow(m)) return null;
+  return stageOfMedia(m);
+}
 function inTramo(m, tr) {
-  if (m.imported) { var st = stageOfMedia(m); return !!st && st === tramoStage(tr); }
-  return !tr.virtual && m.t >= tr.t0 && m.t <= tr.t1;
+  if (!m.imported && !tr.virtual && m.t >= tr.t0 && m.t <= tr.t1) return true;
+  var g = geoStage(m); return !!g && g === tramoStage(tr);
 }
 function mediaOf(tr) {
   if (tr) return S.media.filter(function (m) { return inTramo(m, tr); });
